@@ -38,14 +38,44 @@ app.post("/sign-up", async (req, res) => {
     try {
         await db.collection("users").insertOne(user);
 
-        res.status(201).send("Created successfully!");
+        res.status(201).send("Criado com sucesso!");
     } catch (error) {
         console.error("Erro ao inserir usuário no MongoDB:", error);
         res.status(500).send("Erro interno ao tentar salvar o usuário.")
     }
 })
 
+app.post("/tweets", async (req, res) => {
+    const tweetData = req.body;
 
+    const tweetSchema = Joi.object({
+        username: Joi.string().required(),
+        tweet: Joi.string().required()
+    });
+
+    const validation = tweetSchema.validate(tweetData, { abortEarly: false });
+
+    if (validation.error){
+        const mensagens = validation.error.details.map(detail => detail.message);
+        return res.status(422).send(mensagens);
+    }
+
+    try {
+        const existingUser = await db.collection("users").findOne({ username: tweetData.username });
+
+        if(!existingUser) {
+            return res.status(401).send("Usuário não autorizado. Faça o sign-up primeiro.");
+        }
+
+        await db.collection("tweets").insetOne(tweetData);
+
+        res.status(201).send("Tweet criado com sucesso!");
+    
+    } catch (error) {
+        console.error("Erro ao processar tweet ou acessar o banco de dados:", error);
+        res.status(500).send("Erro interno do servidor.");
+    }
+});
 
 
 app.listen(port, () => {
