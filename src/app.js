@@ -67,7 +67,7 @@ app.post("/tweets", async (req, res) => {
             return res.status(401).send("Usuário não autorizado. Faça o sign-up primeiro.");
         }
 
-        await db.collection("tweets").insetOne(tweetData);
+        await db.collection("tweets").insertOne(tweetData);
 
         res.status(201).send("Tweet criado com sucesso!");
 
