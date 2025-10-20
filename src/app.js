@@ -55,7 +55,7 @@ app.post("/tweets", async (req, res) => {
 
     const validation = tweetSchema.validate(tweetData, { abortEarly: false });
 
-    if (validation.error){
+    if (validation.error) {
         const mensagens = validation.error.details.map(detail => detail.message);
         return res.status(422).send(mensagens);
     }
@@ -63,19 +63,57 @@ app.post("/tweets", async (req, res) => {
     try {
         const existingUser = await db.collection("users").findOne({ username: tweetData.username });
 
-        if(!existingUser) {
+        if (!existingUser) {
             return res.status(401).send("Usuário não autorizado. Faça o sign-up primeiro.");
         }
 
         await db.collection("tweets").insetOne(tweetData);
 
         res.status(201).send("Tweet criado com sucesso!");
-    
+
     } catch (error) {
         console.error("Erro ao processar tweet ou acessar o banco de dados:", error);
         res.status(500).send("Erro interno do servidor.");
     }
 });
+
+app.get("/tweets", async (req, res) => {
+    try {
+        const tweets = await db.collection("tweets")
+            .find()
+            .sort({ timestamp: -1 })
+            .toArray();
+
+        if (tweets.length === 0) {
+            return res.status(200).send([]);
+        }
+
+        const users = await db.collection("users").find({}, { projection: { username: 1, avatar: 1, _id: 0 } }).toArray();
+
+        const userMap = users.reduce((acc, user) => {
+            acc[user.username] = user.avatar;
+            return acc;
+        }, {});
+
+        const sortedTweets = tweets.map(tweet => {
+            const avatar = userMap[tweet.username] || null;
+
+            return {
+                _id: tweet._id,
+                username: tweet.username,
+                tweet: tweet.tweet,
+                avatar: avatar
+            };
+        });
+
+        res.status(200).send(sortedTweets);
+    } catch (error) {
+        console.error("Erro ao buscar tweets:", error);
+        res.status(500).send("Erro interno do servidor ao buscar tweets.");
+    }
+});
+
+
 
 
 app.listen(port, () => {
