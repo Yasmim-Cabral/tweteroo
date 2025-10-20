@@ -1,0 +1,53 @@
+import express, { json } from "express";
+import cors from "cors";
+import { MongoClient } from "mongodb";
+import Joi from "joi";
+
+import dotenv from "dotenv";
+dotenv.config();
+
+const app = express();
+app.use(cors());
+app.use(json());
+
+const dataBaseURL = process.env.DATABASE_URL;
+const port = process.env.PORT;
+
+const mongoClient = new MongoClient(dataBaseURL);
+let db;
+
+mongoClient.connect()
+    .then(() => db = mongoClient.db())
+    .catch(() => console.log(err.message))
+
+app.post("/sign-up", async (req, res) => {
+    const user = req.body;
+
+    const userSchema = Joi.object({
+        username: Joi.string().required(),
+        avatar: Joi.string().required()
+    })
+
+    const validation = userSchema.validate(user, { abortEarly: false });
+
+    if (validation.error) {
+        const mensagens = validation.error.details.map(detail => detail.message);
+        return res.status(422).send(mensagens);
+    }
+
+    try {
+        await db.collection("users").insertOne(user);
+
+        res.status(201).send("Created successfully!");
+    } catch (error) {
+        console.error("Erro ao inserir usuário no MongoDB:", error);
+        res.status(500).send("Erro interno ao tentar salvar o usuário.")
+    }
+})
+
+
+
+
+app.listen(port, () => {
+    console.log(`Server is up and running on port ${port}`);
+})
