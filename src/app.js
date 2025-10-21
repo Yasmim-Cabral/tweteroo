@@ -164,6 +164,31 @@ app.put("/tweets/:id", async (req, res) => {
     }
 });
 
+app.delete("/tweets/:id", async (req, res) => {
+    const id = req.params.id;
+
+    let objectId;
+    try {
+        objectId = new ObjectId(id);
+    } catch (e) {
+        return res.status(404).send("ID do tweet com formato inválido.");
+    }
+
+    try {
+        const existingTweet = await db.collection("tweets").findOne({ _id: objectId });
+
+        if (!existingTweet) {
+            return res.status(404).send("Tweet não encontrado");
+        }
+
+        await db.collection("tweets").deleteOne({ _id: objectId });
+
+        res.status(204).send("Tweet deletado.");
+    } catch (error) {
+        console.error("Erro ao tentar deletar tweet:", error);
+        res.status(500).send("Erro interno do servidor");
+    }
+});
 
 app.listen(port, () => {
     console.log(`Server is up and running on port ${port}`);
