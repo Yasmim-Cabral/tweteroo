@@ -1,6 +1,6 @@
 import express, { json } from "express";
 import cors from "cors";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import Joi from "joi";
 
 import dotenv from "dotenv";
@@ -113,7 +113,56 @@ app.get("/tweets", async (req, res) => {
     }
 });
 
+app.put("/tweets/:id", async (req, res) => {
+    const id = req.params.id;
+    const tweetData = req.body;
 
+    const tweetSchema = Joi.object({
+        username: Joi.string().required(),
+        tweet: Joi.string().required()
+    });
+
+    const validation = tweetSchema.validate(tweetData, { abortEarly: false });
+
+    if (validation.error) {
+        const mensagens = validation.error.details.map(detail => detail.message);
+        return res.status(422).send(mensagens);
+    }
+
+    let objectId;
+    try {
+        objectId = new ObjectId(id);
+    } catch (e) {
+        return res.status(404).send("ID do tweet com formato inválido.");
+    }
+
+    try {
+        const existingTweet = await db.collection('tweets').findOne({ _id: objectId });
+
+        if (!existingTweet) {
+            return res.status(404).send("Tweet não encontrado.");
+        }
+
+        if (existingTweet.username !== tweetData.username) {
+            return res.status(401).send("Acesso negado. Você só pode editar seus próprios tweets.");
+        }
+
+        await db.collection('tweets').updateOne(
+            { _id: objectId },
+            {
+                $set: {
+                    tweet: tweetData.tweet
+                }
+            }
+        );
+
+        res.status(204).send();
+
+    } catch (error) {
+        console.error("Erro ao tentar editar tweet:", error);
+        res.status(500).send("Erro interno do servidor.");
+    }
+});
 
 
 app.listen(port, () => {
